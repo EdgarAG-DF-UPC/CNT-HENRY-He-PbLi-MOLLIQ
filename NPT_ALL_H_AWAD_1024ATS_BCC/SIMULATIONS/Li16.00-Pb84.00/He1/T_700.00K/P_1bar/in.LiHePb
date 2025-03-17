@@ -1,0 +1,1843 @@
+# Li He Pb mixture
+
+units	metal	# eV, K, psec, bar, Ang
+dimension	3
+boundary	p p p
+atom_style	atomic
+lattice		bcc	3.913831691725646	
+region		whole block 0 8 0 8 0 8
+create_box	3	whole 
+
+create_atoms	3	box
+
+mass	1	6.941
+mass	2	4.002
+mass	3	207.20
+
+#
+##TRANSFORMEM 164 atoms a liti
+if "164 > 0" then 'print "------------------------- TRANSFORMACIÓ Pb --> Li --------------------------"'
+label loop
+if "164 > 0" then &
+	'label       loop' &
+	'variable    a loop 164' &
+        	'variable b equal floor(6.25*$a)' &
+        	'print       "$a )  $b"' &
+        	'set atom $b type 1' &
+	'next        a' &
+	'label   break' &
+	'jump SELF loop' &
+	'variable        a delete' &
+	'variable        b delete'
+print "---------------------------------------------------------------------------"
+#
+#
+#                        
+
+velocity 	all create 700.00 4928459 dist gaussian
+
+timestep	0.002
+
+thermo		0
+thermo_style	custom step temp press vol pe ke etail
+
+#neighbor        2.0    bin
+#neigh_modify    every  5     delay  0       check  yes
+#neigh_modify 	one 10000
+#comm_modify cutoff 30.0
+
+# REQUEST OUTPUT
+run 0
+variable        N      equal step
+variable        pote   equal pe
+variable	kine   equal ke
+variable	Etail  equal etail
+variable        Etotal equal etotal
+variable	E2   equal ${Etotal}*${Etotal}
+variable        T      equal temp
+variable	T2     equal $T*$T
+variable        Press  equal press
+variable	P2     equal ${Press}*${Press}
+variable        V      equal vol
+variable	V2     equal $V*$V
+variable	PV	equal ${Press}*$V
+variable	P2V2	equal ${Press}*${Press}*$V*$V
+variable        XXl    equal xlo
+variable        XXh    equal xhi
+variable        YYl    equal ylo
+variable        YYh    equal yhi
+variable        ZZl    equal zlo
+variable        ZZh    equal zhi
+
+#
+
+#pair_modify	tail	yes
+
+
+
+reset_timestep 	0
+
+pair_style      hybrid  eam/alloy table linear 736
+pair_coeff      * * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 table ../../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table ../../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+
+## energy minimization 2
+#min_style       cg
+#minimize        1.0e-8  1.0e-8  10000     100000
+#reset_timestep  0
+
+print "----------------------------- EQUILIBRACIÓ --------------------------------"
+fix		1 all nvt temp 700.00 2000 0.04
+run             5000
+unfix           1
+fix		1 all nvt temp 2000 2000 0.04
+run             5000
+unfix           1
+fix		1 all nvt temp 2000 700.00 0.04
+run             5000
+unfix           1
+fix		1 all nvt temp 700.00 700.00 0.04
+run             125000
+unfix           1
+
+
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             125000
+unfix           1
+
+
+print "---------------------------------------------------------------------------"
+reset_timestep  0
+#
+
+
+#dump            1      all   xyz   1000  xyz.out
+fix             extra1 all   print 1000     "${N} ${T} ${Press} ${V} ${Etotal} ${pote} ${kine} ${Etail}" file thermo_data.out
+fix             extra2 all   print 1000  "${N} ${XXl} ${XXh} ${YYl} ${YYh} ${ZZl} ${ZZh}" file simulation_box.out
+
+#compute		myRDF	all	rdf 500 1 1 1 2 2 2	cutoff 25.0
+#compute         myRDF   all   rdf      500 1 1 1 2 1 3 2 2 2 3 3 3	cutoff 25.0
+#compute		myRDF	all	rdf	500 1 1 1 3 3 3
+compute         myRDF   all   rdf      500 1 1 1 2 1 3 2 2 2 3 3 3
+fix             2       all   ave/time 1 187500 250000 c_myRDF[*] file aver.rdf mode vector #average over all times
+#fix             3       all   ave/time 1 1000 1000 c_myRDF[*] file tmp.rdf mode vector #average every 1000 time steps
+#fix             4       all   ave/time 1 1 250000 c_myRDF[*] file last.rdf mode vector #first and last configuration
+
+
+group   Li      type 1
+group   He      type 2
+group   Pb      type 3
+
+
+
+fix	extra3 all 	ave/time 1 1000 1000	v_V v_Press v_PV	file volum_press.out
+
+fix     avers   all     ave/time 1 250000 250000	c_thermo_temp v_T2 c_thermo_press v_P2 v_V v_V2 v_Etotal v_E2 v_PV v_P2V2 file averages.out
+
+
+
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file dif.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+
+
+######### CAVITY METOD ########
+
+variable X0 equal 0.5*(${XXh}+${XXl})
+variable Y0 equal 0.5*(${YYh}+${YYl})
+variable Z0 equal 0.5*(${ZZh}+${ZZl})
+print "POSICIO INICIAL DE LA CAVITAT: ${X0} ${Y0} ${Z0}"
+create_atoms    2       single  ${X0} ${Y0} ${Z0} units box # inicialment creem una partícula fantasma al centre de la caixa
+
+
+#comanda_cavitat
+
+
+
+
+# GROWTH OF THE CAVITY
+# LAMBDA = -8.0; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -8.00 0 0
+pair_coeff      2 3 born 12.483 1. -8.00 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-8.00_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-8.00_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -7.5; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -7.50 0 0
+pair_coeff      2 3 born 12.483 1. -7.50 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-7.50_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-7.50_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -7.0; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -7.00 0 0
+pair_coeff      2 3 born 12.483 1. -7.00 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-7.00_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-7.00_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -6.5; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -6.50 0 0
+pair_coeff      2 3 born 12.483 1. -6.50 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-6.50_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-6.50_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -6.0; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -6.00 0 0
+pair_coeff      2 3 born 12.483 1. -6.00 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-6.00_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-6.00_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -5.5; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -5.50 0 0
+pair_coeff      2 3 born 12.483 1. -5.50 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-5.50_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-5.50_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -5.0; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -5.00 0 0
+pair_coeff      2 3 born 12.483 1. -5.00 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-5.00_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-5.00_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -4.5; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -4.50 0 0
+pair_coeff      2 3 born 12.483 1. -4.50 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-4.50_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-4.50_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -4.0; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -4.00 0 0
+pair_coeff      2 3 born 12.483 1. -4.00 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-4.00_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-4.00_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -3.75; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.75 0 0
+pair_coeff      2 3 born 12.483 1. -3.75 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-3.75_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-3.75_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -3.5; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.50 0 0
+pair_coeff      2 3 born 12.483 1. -3.50 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-3.50_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-3.50_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -3.25; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.25 0 0
+pair_coeff      2 3 born 12.483 1. -3.25 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-3.25_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-3.25_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -3.0; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.00 0 0
+pair_coeff      2 3 born 12.483 1. -3.00 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-3.00_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-3.00_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -2.75; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.75 0 0
+pair_coeff      2 3 born 12.483 1. -2.75 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-2.75_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-2.75_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -2.5; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.50 0 0
+pair_coeff      2 3 born 12.483 1. -2.50 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-2.50_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-2.50_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -2.25; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.25 0 0
+pair_coeff      2 3 born 12.483 1. -2.25 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-2.25_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-2.25_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_style	hybrid/overlay eam/alloy born 15.00 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+#pair_coeff      1 2 table 1 ../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+#pair_coeff      2 2 table 2 ../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+#pair_coeff      2 3 table 3 ../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+pair_coeff	2 2 table ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+#compute 	uTTS all pair table 1
+#compute	uSla all pair table 3
+#variable 	uTTS2 equal c_uTTS*c_uTTS
+#variable	uSla2 equal c_uSla*c_uSla
+#fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file GROWTH/LAM_-2.00_0.00.out
+fix extra10 all ave/time 1 187500 250000	c_born v_born2 file GROWTH/LAM_-2.00_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+#uncompute uTTS
+#uncompute uSla
+
+
+# INSERTION OF THE He ATOM
+# LAMBDA = -2.0; XI = 0.0
+#mass	2	$(( 0.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.05
+#mass	2	$(( 0.05*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.05_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.05_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.05_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.05.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.1
+#mass	2	$(( 0.10*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.10_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.10_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.10_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.10.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.15
+#mass	2	$(( 0.15*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.15_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.15_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.15_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.15.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.2
+#mass	2	$(( 0.20*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.20_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.20_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.20_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.20.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.25
+#mass	2	$(( 0.25*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.25_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.25_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.25_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.25.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.3
+#mass	2	$(( 0.30*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.30_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.30_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.30_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.30.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.35
+#mass	2	$(( 0.35*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.35_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.35_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.35_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.35.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.4
+#mass	2	$(( 0.40*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.40_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.40_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.40_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.40.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.45
+#mass	2	$(( 0.45*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.45_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.45_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.45_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.45.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.5
+#mass	2	$(( 0.50*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.50_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.50_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.50_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.50.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.55
+#mass	2	$(( 0.55*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.55_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.55_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.55_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.55.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.6
+#mass	2	$(( 0.60*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.60_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.60_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.60_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.60.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.65
+#mass	2	$(( 0.65*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.65_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.65_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.65_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.65.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.7
+#mass	2	$(( 0.70*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.70_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.70_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.70_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.70.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.75
+#mass	2	$(( 0.75*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.75_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.75_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.75_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.75.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.8
+#mass	2	$(( 0.80*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.80_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.80_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.80_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.80.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.85
+#mass	2	$(( 0.85*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.85_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.85_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.85_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.85.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.9
+#mass	2	$(( 0.90*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.90_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.90_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.90_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.90.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 0.95
+#mass	2	$(( 0.95*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/0.95_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/0.95_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/0.95_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_0.95.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.0; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file INSERTION/LAM_-2.00_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# SHRINKAGE OF THE CAVITY
+# LAMBDA = -2.0; XI = 1.0
+# LAMBDA = -2.0; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-2.00_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.25; XI = 1.0
+# LAMBDA = -2.25; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.25 0 0
+pair_coeff      2 3 born 12.483 1. -2.25 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-2.25_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.5; XI = 1.0
+# LAMBDA = -2.5; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.50 0 0
+pair_coeff      2 3 born 12.483 1. -2.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-2.50_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -2.75; XI = 1.0
+# LAMBDA = -2.75; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.75 0 0
+pair_coeff      2 3 born 12.483 1. -2.75 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-2.75_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -3.0; XI = 1.0
+# LAMBDA = -3.0; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.00 0 0
+pair_coeff      2 3 born 12.483 1. -3.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-3.00_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -3.25; XI = 1.0
+# LAMBDA = -3.25; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.25 0 0
+pair_coeff      2 3 born 12.483 1. -3.25 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-3.25_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -3.5; XI = 1.0
+# LAMBDA = -3.5; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.50 0 0
+pair_coeff      2 3 born 12.483 1. -3.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-3.50_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -3.75; XI = 1.0
+# LAMBDA = -3.75; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.75 0 0
+pair_coeff      2 3 born 12.483 1. -3.75 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-3.75_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -4.0; XI = 1.0
+# LAMBDA = -4.0; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -4.00 0 0
+pair_coeff      2 3 born 12.483 1. -4.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-4.00_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -4.5; XI = 1.0
+# LAMBDA = -4.5; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -4.50 0 0
+pair_coeff      2 3 born 12.483 1. -4.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-4.50_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -5.0; XI = 1.0
+# LAMBDA = -5.0; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -5.00 0 0
+pair_coeff      2 3 born 12.483 1. -5.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-5.00_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -5.5; XI = 1.0
+# LAMBDA = -5.5; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -5.50 0 0
+pair_coeff      2 3 born 12.483 1. -5.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-5.50_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -6.0; XI = 1.0
+# LAMBDA = -6.0; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -6.00 0 0
+pair_coeff      2 3 born 12.483 1. -6.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-6.00_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -6.5; XI = 1.0
+# LAMBDA = -6.5; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -6.50 0 0
+pair_coeff      2 3 born 12.483 1. -6.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-6.50_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -7.0; XI = 1.0
+# LAMBDA = -7.0; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -7.00 0 0
+pair_coeff      2 3 born 12.483 1. -7.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-7.00_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -7.5; XI = 1.0
+# LAMBDA = -7.5; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -7.50 0 0
+pair_coeff      2 3 born 12.483 1. -7.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-7.50_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+# LAMBDA = -8.0; XI = 1.0
+# LAMBDA = -8.0; XI = 1.0
+#mass	2	$(( 1.00*4.002 ))
+#pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 lj/cut 8.00
+#pair_coeff      2 3 lj/cut 0.01057000  3.0667
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -8.00 0 0
+pair_coeff      2 3 born 12.483 1. -8.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 187500 250000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-8.00_1.00.out
+
+fix     1       all  npt     temp  700.00  700.00  0.04  iso 1.00  1.00  0.04
+run             250000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla

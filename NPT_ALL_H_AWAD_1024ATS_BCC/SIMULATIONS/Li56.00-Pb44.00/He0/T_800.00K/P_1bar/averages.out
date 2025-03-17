@@ -1,0 +1,3 @@
+# Time-averaged data for fix avers
+# TimeStep c_thermo_temp v_T2 c_thermo_press v_P2 v_V v_V2 v_Etotal v_E2 v_PV v_P2V2 v_H v_H2
+250000 799.965 640365 1.93114 1.88146e+06 25983.6 6.75161e+08 -1797.41 3.23071e+06 -84960.9 1.26994e+15 -1797.47 3.2314e+06

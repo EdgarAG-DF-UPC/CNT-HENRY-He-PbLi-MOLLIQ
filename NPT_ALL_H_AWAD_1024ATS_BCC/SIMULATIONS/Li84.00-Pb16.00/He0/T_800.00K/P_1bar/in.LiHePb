@@ -1,0 +1,165 @@
+# Li He Pb mixture
+
+units	metal	# eV, K, psec, bar, Ang
+dimension	3
+boundary	p p p
+atom_style	atomic
+lattice		bcc	3.5237043191393242	
+region		whole block 0 8 0 8 0 8
+create_box	3	whole 
+
+create_atoms	3	box
+
+mass	1	6.941
+mass	2	4.002
+mass	3	207.20
+
+#
+##TRANSFORMEM 860 atoms a liti
+if "860 > 0" then 'print "------------------------- TRANSFORMACIÓ Pb --> Li --------------------------"'
+label loop
+if "860 > 0" then &
+	'label       loop' &
+	'variable    a loop 860' &
+        	'variable b equal floor(1.1904761904761905*$a)' &
+        	'print       "$a )  $b"' &
+        	'set atom $b type 1' &
+	'next        a' &
+	'label   break' &
+	'jump SELF loop' &
+	'variable        a delete' &
+	'variable        b delete'
+print "---------------------------------------------------------------------------"
+#
+#
+#                        
+
+velocity 	all create 800.00 4928459 dist gaussian
+
+timestep	0.002
+
+thermo		0
+thermo_style	custom step temp press vol pe ke etail
+
+#neighbor        2.0    bin
+#neigh_modify    every  5     delay  0       check  yes
+#neigh_modify 	one 10000
+#comm_modify cutoff 30.0
+
+# REQUEST OUTPUT
+run 0
+variable        N      equal step
+variable        pote   equal pe
+variable	kine   equal ke
+variable	Etail  equal etail
+variable        Etotal equal etotal
+variable	E2   equal v_Etotal*v_Etotal
+variable        T      equal temp
+variable	T2     equal v_T*v_T
+variable        Press  equal press
+variable	P2     equal v_Press*v_Press
+variable        V      equal vol
+variable	V2     equal v_V*v_V
+variable	PV	equal v_Press*v_V
+variable	P2V2	equal v_Press*v_Press*v_V*v_V
+variable        XXl    equal xlo
+variable        XXh    equal xhi
+variable        YYl    equal ylo
+variable        YYh    equal yhi
+variable        ZZl    equal zlo
+variable        ZZh    equal zhi
+variable	H	equal enthalpy
+variable	H2	equal v_H*v_H
+
+#
+
+#pair_modify	tail	yes
+
+
+
+reset_timestep 	0
+
+pair_style      hybrid  eam/alloy table linear 736 table linear 736 table linear 736
+pair_coeff      * * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 table 1 ../../../../../TAULES/LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/PbHe.table SLADEK_PbHe
+
+## energy minimization 2
+#min_style       cg
+#minimize        1.0e-8  1.0e-8  10000     100000
+#reset_timestep  0
+
+print "----------------------------- EQUILIBRACIÓ --------------------------------"
+fix		1 all nvt temp 800.00 2000 0.04
+run             5000
+unfix           1
+fix		1 all nvt temp 2000 2000 0.04
+run             5000
+unfix           1
+fix		1 all nvt temp 2000 800.00 0.04
+run             5000
+unfix           1
+fix		1 all nvt temp 800.00 800.00 0.04
+run             125000
+unfix           1
+
+
+
+fix     1       all  npt     temp  800.00  800.00  0.04  iso 1.00  1.00  0.04
+run             125000
+unfix           1
+
+print "---------------------------------------------------------------------------"
+reset_timestep  0
+#
+
+#dump            1      all   xyz   1000  xyz.out
+fix             extra1 all   print 1000     "${N} ${T} ${Press} ${V} ${Etotal} ${pote} ${kine} ${Etail}" file thermo_data.out
+fix             extra2 all   print 1000  "${N} ${XXl} ${XXh} ${YYl} ${YYh} ${ZZl} ${ZZh}" file simulation_box.out
+
+#compute		myRDF	all	rdf 500 1 1 1 2 2 2	cutoff 25.0
+#compute         myRDF   all   rdf      500 1 1 1 2 1 3 2 2 2 3 3 3	cutoff 25.0
+compute		myRDF	all	rdf	500 1 1 1 3 3 3
+fix             2       all   ave/time 1 250000 250000 c_myRDF[*] file aver.rdf mode vector #average over all times
+#fix             3       all   ave/time 1 1000 1000 c_myRDF[*] file tmp.rdf mode vector #average every 1000 time steps
+#fix             4       all   ave/time 1 1 250000 c_myRDF[*] file last.rdf mode vector #first and last configuration
+
+
+group   Li      type 1
+group   He      type 2
+group   Pb      type 3
+
+
+
+fix	extra3 all 	ave/time 1 1000 1000	v_V v_Press v_PV	file volum_press.out
+
+fix     avers   all     ave/time 1 250000 250000	c_thermo_temp v_T2 c_thermo_press v_P2 v_V v_V2 v_Etotal v_E2 v_PV v_P2V2 v_H v_H2 file averages.out
+
+
+
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file dif.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+
+# NPT: Nosé-Hoover
+group	liquid	type 1 3
+fix     1       all  npt     temp  800.00  800.00  0.04  iso 1.00  1.00  0.04
+run     250000
+unfix   1

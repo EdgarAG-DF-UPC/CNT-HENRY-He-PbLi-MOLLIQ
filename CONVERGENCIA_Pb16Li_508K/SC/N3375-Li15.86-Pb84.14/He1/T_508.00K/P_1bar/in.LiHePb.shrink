@@ -1,0 +1,1512 @@
+# SHRINKAGE OF THE CAVITY
+
+read_restart restart.insert
+# See https://docs.lammps.org/read_restart.html
+
+#    region commands
+region		whole block 0 15 0 15 0 15
+
+#    neighbor list criteria including neigh_modify settings
+#neighbor        2.0    bin
+#neigh_modify    every  5     delay  0       check  yes
+#neigh_modify 	one 10000
+#comm_modify cutoff 30.0
+
+#    info for thermodynamic, dump, or restart output
+thermo      	0
+thermo_style	custom step temp press vol pe ke etail
+
+#    variable commands
+variable    N       equal step
+variable    pote    equal pe
+variable    kine    equal ke
+variable    Etail   equal etail
+variable    Etotal  equal etotal
+variable    E2      equal v_Etotal*v_Etotal
+variable    T       equal temp
+variable    T2      equal v_T*v_T
+variable    Press   equal press
+variable    P2      equal v_Press*v_Press
+variable    V       equal vol
+variable    V2      equal v_V*v_V
+variable    PV      equal v_Press*v_V
+variable    P2V2    equal v_Press*v_Press*v_V*v_V
+variable    XXl     equal xlo
+variable    XXh     equal xhi
+variable    YYl     equal ylo
+variable    YYh     equal yhi
+variable    ZZl     equal zlo
+variable    ZZh     equal zhi
+variable    H       equal enthalpy
+variable    H2      equal v_H*v_H
+
+#    compute commands (see below)
+compute    myRDF   all   rdf   500 1 1 1 2 1 3 2 2 2 3 3 3
+
+#    fix commands (see below)
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+
+fix extra1 all print 1000 "${N} ${T} ${Press} ${V} ${Etotal} ${pote} ${kine} ${Etail}" file thermo_data.out
+
+fix extra2 all print 1000 "${N} ${XXl} ${XXh} ${YYl} ${YYh} ${ZZl} ${ZZh}" file simulation_box.out
+
+fix 2 all ave/time 1 112500 150000 c_myRDF[*] file rdf.out mode vector #average over all times
+
+fix avers all ave/time 1 150000 150000 c_thermo_temp v_T2 c_thermo_press v_P2 v_V v_V2 v_Etotal v_E2 v_PV v_P2V2 file averages.out
+
+# ALTRES MÒDULS
+
+
+
+# LAMBDA = -2.0; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-2.00_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.00 0 0
+pair_coeff      2 3 born 12.483 1. -2.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-2.00_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -2.25; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-2.25_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.25 0 0
+pair_coeff      2 3 born 12.483 1. -2.25 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-2.25_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -2.5; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-2.50_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.50 0 0
+pair_coeff      2 3 born 12.483 1. -2.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-2.50_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -2.75; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-2.75_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -2.75 0 0
+pair_coeff      2 3 born 12.483 1. -2.75 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-2.75_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -3.0; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-3.00_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.00 0 0
+pair_coeff      2 3 born 12.483 1. -3.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-3.00_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -3.25; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-3.25_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.25 0 0
+pair_coeff      2 3 born 12.483 1. -3.25 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-3.25_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -3.5; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-3.50_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.50 0 0
+pair_coeff      2 3 born 12.483 1. -3.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-3.50_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -3.75; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-3.75_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -3.75 0 0
+pair_coeff      2 3 born 12.483 1. -3.75 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-3.75_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -4.0; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-4.00_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -4.00 0 0
+pair_coeff      2 3 born 12.483 1. -4.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-4.00_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -4.25; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-4.25_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -4.25 0 0
+pair_coeff      2 3 born 12.483 1. -4.25 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-4.25_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -4.5; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-4.50_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -4.50 0 0
+pair_coeff      2 3 born 12.483 1. -4.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-4.50_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -4.75; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-4.75_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -4.75 0 0
+pair_coeff      2 3 born 12.483 1. -4.75 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-4.75_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -5.0; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-5.00_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -5.00 0 0
+pair_coeff      2 3 born 12.483 1. -5.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-5.00_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -5.25; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-5.25_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -5.25 0 0
+pair_coeff      2 3 born 12.483 1. -5.25 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-5.25_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -5.5; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-5.50_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -5.50 0 0
+pair_coeff      2 3 born 12.483 1. -5.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-5.50_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -5.75; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-5.75_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -5.75 0 0
+pair_coeff      2 3 born 12.483 1. -5.75 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-5.75_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -6.0; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-6.00_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -6.00 0 0
+pair_coeff      2 3 born 12.483 1. -6.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-6.00_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -6.25; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-6.25_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -6.25 0 0
+pair_coeff      2 3 born 12.483 1. -6.25 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-6.25_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -6.5; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-6.50_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -6.50 0 0
+pair_coeff      2 3 born 12.483 1. -6.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-6.50_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -6.75; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-6.75_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -6.75 0 0
+pair_coeff      2 3 born 12.483 1. -6.75 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-6.75_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -7.0; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-7.00_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -7.00 0 0
+pair_coeff      2 3 born 12.483 1. -7.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-7.00_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -7.25; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-7.25_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -7.25 0 0
+pair_coeff      2 3 born 12.483 1. -7.25 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-7.25_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -7.5; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-7.50_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -7.50 0 0
+pair_coeff      2 3 born 12.483 1. -7.50 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-7.50_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -7.75; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-7.75_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -7.75 0 0
+pair_coeff      2 3 born 12.483 1. -7.75 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-7.75_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+# LAMBDA = -8.0; XI = 1.0
+# =======================
+# -------------------------------------------------------------------------------------------------
+# MÒDUL DE DIFUSIONS
+compute msd1    Li      msd
+variable        msdLi   equal   c_msd1[4]
+compute msd2    He      msd
+variable        msdHe   equal   c_msd2[4]
+compute msd3    Pb      msd
+variable        msdPb   equal   c_msd3[4]
+compute vacf1   Li      vacf
+variable        vacfLi  equal   c_vacf1[4]
+compute vacf2   He      vacf
+variable        vacfHe  equal   c_vacf2[4]
+compute vacf3   Pb      vacf
+variable        vacfPb  equal   c_vacf3[4]
+fix     extra9    all     ave/time 1 1000 1000 v_msdLi v_msdHe v_msdPb v_vacfLi v_vacfHe v_vacfPb        file SHRINKAGE/dif_-8.00_1.00.out
+
+# -------------------------------------------------------------------------------------------------
+
+
+pair_style      hybrid/overlay eam/alloy born 15.00 table linear 736 table linear 736 table linear 736
+pair_coeff	* * eam/alloy LiPb.eam.alloy Li NULL Pb
+pair_coeff      1 2 born 12.483 1. -8.00 0 0
+pair_coeff      2 3 born 12.483 1. -8.00 0 0
+pair_coeff      1 2 table 1 ../../../../../TAULES/TTS_SLADEK/1.00_LiHe.table SHENGTANG_LiHe
+pair_coeff      2 2 table 2 ../../../../../TAULES/TTS_SLADEK/1.00_HeHe.table SHENGTANG_HeHe
+pair_coeff      2 3 table 3 ../../../../../TAULES/TTS_SLADEK/1.00_PbHe.table SLADEK_PbHe
+
+
+compute	born all pair born
+variable	born2 equal c_born*c_born
+compute 	uTTS all pair table 1
+compute	uSla all pair table 3
+variable 	uTTS2 equal c_uTTS*c_uTTS
+variable	uSla2 equal c_uSla*c_uSla
+fix extra10 all ave/time 1 112500 150000     c_born v_born2 c_uTTS v_uTTS2 c_uSla v_uSla2      file SHRINKAGE/LAM_-8.00_1.00.out
+
+fix 1 all npt temp  508.00  508.00  0.04  iso 1.00  1.00  0.04
+run             150000
+
+unfix extra10
+uncompute born
+uncompute uTTS
+uncompute uSla
+
+
+# -------------
+uncompute msd1
+uncompute msd2
+uncompute msd3
+uncompute vacf1
+uncompute vacf2
+uncompute vacf3
+# -------------
+
+#####################################################################################################################################################
+
+
+write_restart restart.shrink
