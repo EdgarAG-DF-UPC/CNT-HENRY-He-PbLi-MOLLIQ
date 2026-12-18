@@ -1,10 +1,10 @@
-# Influence of thermodynamic non-idealities on the interfacial properties of helium bubbles in liquid lead–lithium mixtures
+# Henry's constant of helium in liquid lead-lithium alloys
 
 [![License: MIT](https://shields.io)](https://opensource.org)
 [![Data License: CC BY 4.0](https://shields.io)](https://creativecommons.org)
 
 ## Overview
-This repository contains the simulation inputs, analysis scripts, and datasets associated with the study of thermodynamic non-idealities and interfacial properties of helium (He) bubbles in liquid lead–lithium (Pb–Li) alloys.
+This repository contains the molecular dynamics simulation inputs, convergence tests, and analysis scripts associated with the calculation of **Henry's constant of helium (He) in liquid lead–lithium (Pb–Li) alloys**.
 
 ## Repository Structure
 * `CONVERGENCIA_Pb16Li_508K/` — Convergence tests and simulation setups for $\text{Pb}_{84}\text{Li}_{16}$ at $508\text{ K}$.
@@ -13,15 +13,16 @@ This repository contains the simulation inputs, analysis scripts, and datasets a
 ## Citation
 If you use this code, simulation inputs, or data in your research, please cite the associated publication:
 
-> **E. Álvarez-Galera, L. Batet, and J. Martí**, *"Influence of thermodynamic non-idealities on the interfacial properties of helium bubbles in liquid lead–lithium mixtures"*, **Surfaces and Interfaces**, **109753** (**2026**).
+> **E. Alvarez-Galera, D. Laria, F. Mazzanti, L. Batet, and J. Marti**, *"Henry's constant of helium in liquid lead-lithium alloys"*, **Journal of Molecular Liquids**, **432**, **127719** (**2025**). [ScienceDirect](https://www.sciencedirect.com/science/article/pii/S0167732225008955)
 
 ```bibtex
-@article{alvarez2026influence,
-  title     = {Influence of thermodynamic non-idealities on the interfacial properties of helium bubbles in liquid lead--lithium mixtures},
-  author    = {{\'A}lvarez-Galera, Edgar and Batet, L and Mart\({\'\i},\) J},
-  journal   = {Surfaces and Interfaces},
-  pages     = {109753},
-  year      = {2026},
+@article{alvarez2025henry,
+  title     = {Henry's constant of helium in liquid lead-lithium alloys},
+  author    = {Alvarez-Galera, Edgar and Laria, Daniel and Mazzanti, Ferran and Batet, Lluis and Marti, Jordi},
+  journal   = {Journal of Molecular Liquids},
+  volume    = {432},
+  pages     = {127719},
+  year      = {2025},
   publisher = {Elsevier}
 }
 ```
